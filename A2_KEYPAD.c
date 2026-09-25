@@ -128,69 +128,69 @@ char keypad(void){
 }
 
 int main(){
-	//	var_type main_var;
-		HAL_Init();
+  //	var_type main_var;
+  HAL_Init();
 
-		SystemClock_Config();
+  SystemClock_Config();
 
-		RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
+  RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
 
-		// PC0–PC3: keypad rows, inputs
-		GPIOC->MODER &= ~(GPIO_MODER_MODE0 | GPIO_MODER_MODE1 |
-		                  GPIO_MODER_MODE2 | GPIO_MODER_MODE3);
+  // PC0–PC3: keypad rows, inputs
+  GPIOC->MODER &= ~(GPIO_MODER_MODE0 | GPIO_MODER_MODE1 |
+                    GPIO_MODER_MODE2 | GPIO_MODER_MODE3);
 
-		/* PC4–PC6: keypad columns, outputs
-		   PC7–PC10: binary LEDs, outputs */
-		GPIOC->MODER &= ~(GPIO_MODER_MODE4  | GPIO_MODER_MODE5  |
-		                  GPIO_MODER_MODE6  | GPIO_MODER_MODE7  |
-		                  GPIO_MODER_MODE8  | GPIO_MODER_MODE9  |
-		                  GPIO_MODER_MODE10);
+  /* PC4–PC6: keypad columns, outputs
+      PC7–PC10: binary LEDs, outputs */
+  GPIOC->MODER &= ~(GPIO_MODER_MODE4  | GPIO_MODER_MODE5  |
+                    GPIO_MODER_MODE6  | GPIO_MODER_MODE7  |
+                    GPIO_MODER_MODE8  | GPIO_MODER_MODE9  |
+                    GPIO_MODER_MODE10);
 
-		GPIOC->MODER |=  (GPIO_MODER_MODE4_0  | GPIO_MODER_MODE5_0 |
-		                  GPIO_MODER_MODE6_0  | GPIO_MODER_MODE7_0 |
-		                  GPIO_MODER_MODE8_0  | GPIO_MODER_MODE9_0 |
-		                  GPIO_MODER_MODE10_0);
+  GPIOC->MODER |=  (GPIO_MODER_MODE4_0  | GPIO_MODER_MODE5_0 |
+                    GPIO_MODER_MODE6_0  | GPIO_MODER_MODE7_0 |
+                    GPIO_MODER_MODE8_0  | GPIO_MODER_MODE9_0 |
+                    GPIO_MODER_MODE10_0);
 
-		// Rows use pull-ups
-		GPIOC->PUPDR &= ~(GPIO_PUPDR_PUPD0 | GPIO_PUPDR_PUPD1 |
-		                  GPIO_PUPDR_PUPD2 | GPIO_PUPDR_PUPD3);
+  // Rows use pull-ups
+  GPIOC->PUPDR &= ~(GPIO_PUPDR_PUPD0 | GPIO_PUPDR_PUPD1 |
+                    GPIO_PUPDR_PUPD2 | GPIO_PUPDR_PUPD3);
 
-		GPIOC->PUPDR |=  (GPIO_PUPDR_PUPD0_0 | GPIO_PUPDR_PUPD1_0 |
-		                  GPIO_PUPDR_PUPD2_0 | GPIO_PUPDR_PUPD3_0);
+  GPIOC->PUPDR |=  (GPIO_PUPDR_PUPD0_0 | GPIO_PUPDR_PUPD1_0 |
+                    GPIO_PUPDR_PUPD2_0 | GPIO_PUPDR_PUPD3_0);
 
-		// Start columns high and LEDs off
-		GPIOC->BSRR = C1_PIN | C2_PIN | C3_PIN |
-		              GPIO_PIN_7 | GPIO_PIN_8 |
-		              GPIO_PIN_9 | GPIO_PIN_10;
-
-
-		int counter = 0;
-		int display_digit_on_leds(int digit);
-
-		while (1) {
-
-			char key = keypad();
-
-			if (key >= '0' && key <= '9')
-			    {
-			        display_digit_on_leds(key - '0');
-			        HAL_Delay(100);
-			    }
-			else if (key == '*' || key == '#'){
-
-				display_digit_on_leds(key);
-				HAL_Delay(100);
-			    }
+  // Start columns high and LEDs off
+  GPIOC->BSRR = C1_PIN | C2_PIN | C3_PIN |
+                GPIO_PIN_7 | GPIO_PIN_8 |
+                GPIO_PIN_9 | GPIO_PIN_10;
 
 
-			HAL_Delay(300);
+  int counter = 0;
+  int display_digit_on_leds(int digit);
 
-			counter ++;
-			if (counter > 9) {
-				counter = 0;
-			}
-		}
-	}
+  while (1) {
+
+    char key = keypad();
+
+    if (key >= '0' && key <= '9')
+        {
+            display_digit_on_leds(key - '0');
+            HAL_Delay(100);
+        }
+    else if (key == '*' || key == '#'){
+
+      display_digit_on_leds(key);
+      HAL_Delay(100);
+        }
+
+
+    HAL_Delay(300);
+
+    counter ++;
+    if (counter > 9) {
+      counter = 0;
+    }
+  }
+}
 
 
 int display_digit_on_leds(int digit)

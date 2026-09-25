@@ -267,22 +267,13 @@ void set_bits(uint8_t bits)
 	{
 
 	GPIOC->BRR = GPIO_PIN_0;
-
 	GPIOC->BRR = GPIO_PIN_1;
-
 	GPIOC->BRR = GPIO_PIN_2;
-
 	GPIOC->BRR = GPIO_PIN_3;
-
 	GPIOC->BRR = GPIO_PIN_4;
-
 	GPIOC->BRR = GPIO_PIN_5;
-
 	GPIOC->BRR = GPIO_PIN_6;
-
 	GPIOC->BRR = GPIO_PIN_7;
-
-
 
 	if ((bits & 0b00000001) == 0b00000001)
 	{
@@ -293,7 +284,7 @@ void set_bits(uint8_t bits)
 
 	if ((bits & 0b00000010) == 0b00000010)
 	{
-	GPIOC->BSRR = GPIO_PIN_1;
+		GPIOC->BSRR = GPIO_PIN_1;
 	}
 
 
@@ -302,7 +293,7 @@ void set_bits(uint8_t bits)
 
 	{
 
-	GPIOC->BSRR = GPIO_PIN_2;
+		GPIOC->BSRR = GPIO_PIN_2;
 
 	}
 
