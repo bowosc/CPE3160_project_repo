@@ -59,7 +59,6 @@ void SystemClock_Config(void);
 #define C3_Port GPIOB
 #define C3_PIN  GPIO_PIN_6
 
-int display_digit_on_leds(int digit);
 
 void LCD_init(void);
 
@@ -97,16 +96,11 @@ int main(void)
 
 	HAL_Init();
 
-
 	SystemClock_Config();
-
-
 
 	RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
 	RCC->AHB2ENR |= RCC_AHB2ENR_GPIOBEN;
 	RCC->AHB2ENR |= RCC_AHB2ENR_GPIOAEN;
-
-
 
 	GPIOA->MODER &= ~(GPIO_MODER_MODE0 |
 	                  GPIO_MODER_MODE1 |
@@ -121,83 +115,48 @@ int main(void)
 	                  GPIO_PUPDR_PUPD4);
 
 
-
 	GPIOC->MODER &= ~(GPIO_MODER_MODE0 |
-
-	GPIO_MODER_MODE1 |
-
-	GPIO_MODER_MODE2 |
-
-	GPIO_MODER_MODE3 |
-
-	GPIO_MODER_MODE4 |
-
-	GPIO_MODER_MODE5 |
-
-	GPIO_MODER_MODE6 |
-
-	GPIO_MODER_MODE7
+		GPIO_MODER_MODE1 |
+		GPIO_MODER_MODE2 |
+		GPIO_MODER_MODE3 |
+		GPIO_MODER_MODE4 |
+		GPIO_MODER_MODE5 |
+		GPIO_MODER_MODE6 |
+		GPIO_MODER_MODE7
 	);
 
 
 
 	GPIOC->MODER |= (GPIO_MODER_MODE0_0 |
-
-	GPIO_MODER_MODE1_0 |
-
-	GPIO_MODER_MODE2_0 |
-
-	GPIO_MODER_MODE3_0 |
-
-	GPIO_MODER_MODE4_0 |
-
-	GPIO_MODER_MODE5_0 |
-
-	GPIO_MODER_MODE6_0 |
-
-	GPIO_MODER_MODE7_0
+		GPIO_MODER_MODE1_0 |
+		GPIO_MODER_MODE2_0 |
+		GPIO_MODER_MODE3_0 |
+		GPIO_MODER_MODE4_0 |
+		GPIO_MODER_MODE5_0 |
+		GPIO_MODER_MODE6_0 |
+		GPIO_MODER_MODE7_0
 
 	);
-
-
 
 	GPIOC->PUPDR &= ~(GPIO_PUPDR_PUPD0 |
-
-	GPIO_PUPDR_PUPD1 |
-
-	GPIO_PUPDR_PUPD2 |
-
-	GPIO_PUPDR_PUPD3 |
-
-	GPIO_PUPDR_PUPD4 |
-
-	GPIO_PUPDR_PUPD5 |
-
-	GPIO_PUPDR_PUPD6 |
-
-	GPIO_PUPDR_PUPD7
+		GPIO_PUPDR_PUPD1 |
+		GPIO_PUPDR_PUPD2 |
+		GPIO_PUPDR_PUPD3 |
+		GPIO_PUPDR_PUPD4 |
+		GPIO_PUPDR_PUPD5 |
+		GPIO_PUPDR_PUPD6 |
+		GPIO_PUPDR_PUPD7
 	);
-
-
 
 	GPIOC->PUPDR |= (GPIO_PUPDR_PUPD0_1 |
-
-	GPIO_PUPDR_PUPD1_1 |
-
-	GPIO_PUPDR_PUPD2_1 |
-
-	GPIO_PUPDR_PUPD3_1 |
-
-	GPIO_PUPDR_PUPD4_1 |
-
-	GPIO_PUPDR_PUPD5_1 |
-
-	GPIO_PUPDR_PUPD6_1 |
-
-	GPIO_PUPDR_PUPD7_1
-
+		GPIO_PUPDR_PUPD1_1 |
+		GPIO_PUPDR_PUPD2_1 |
+		GPIO_PUPDR_PUPD3_1 |
+		GPIO_PUPDR_PUPD4_1 |
+		GPIO_PUPDR_PUPD5_1 |
+		GPIO_PUPDR_PUPD6_1 |
+		GPIO_PUPDR_PUPD7_1
 	);
-
 
 	// PB8, just for LED output
 	GPIOB->MODER &= ~GPIO_MODER_MODE8;
@@ -205,9 +164,6 @@ int main(void)
 
 	GPIOB->OTYPER &= ~GPIO_OTYPER_OT8;  // Push-pull
 	GPIOB->PUPDR &= ~GPIO_PUPDR_PUPD8;  // No pull-up/down
-
-
-
 
 	GPIOC->BRR = GPIO_PIN_0;
 
@@ -255,9 +211,9 @@ int main(void)
 	LCD_command(0xC0); // write to bottom line
 
 
-	char CODE[5] = "1234";
+	char CODE[5] = "1234"; // correct entry code
 	char current_code[5] = {0}; // empty string of length 4
-	int lock_status = 0; // 1 = unlocked, 0 = locked
+	int lock_status = 0; // 1 = unlocked, 0 = locked, 2 = enter-new-code mode
 	GPIOB->BRR = GPIO_PIN_8; // LED off by default
 
 	//	char s[10] = {'\0'};
@@ -267,6 +223,9 @@ int main(void)
 
 
 	void reset_code_screen() {
+		/*
+		Reset LCD screen menu where you enter a code
+		*/
 		LCD_command(0x01); // clear screen
 		LCD_command(0x80); // write to top row
 
@@ -303,6 +262,9 @@ int main(void)
 	}
 
 	void reset_code_entry() {
+		/*
+		Empty the space where the keypad types
+		*/
 		// reset entry
 		char_index = 0;
 
@@ -312,6 +274,7 @@ int main(void)
 	}
 
 	reset_code_screen();
+
 	while (1) {
 
 		char key = keypad();
@@ -434,6 +397,10 @@ int main(void)
 
 void LCD_write_string(const char *stringy)
 {
+	/*
+	Writes a series of characters to the LCD screen.
+	*/
+
 	int text = 0;
     while (stringy[text] != '\0') // end of string array, stop.
     {
@@ -444,6 +411,10 @@ void LCD_write_string(const char *stringy)
 
 void LCD_init(void)
 {
+	/*
+	Start up the LCD screen.
+	*/
+
     GPIOA->BRR = GPIO_PIN_0; // RS = 0
     GPIOA->BRR = GPIO_PIN_1; // RW = 0
     GPIOA->BRR = GPIO_PIN_4; // E = 0
@@ -480,7 +451,9 @@ void LCD_init(void)
 
 void LCD_command(uint8_t command)
 {
-
+	/*
+	Sends a command to the LCD screen by setting the bits, then flicking enable on and off.
+	*/
 
     GPIOA->BRR = GPIO_PIN_0; // RS = 0
     GPIOA->BRR = GPIO_PIN_1; // RW = 0
@@ -498,6 +471,10 @@ void LCD_command(uint8_t command)
 
 void LCD_write_char(uint8_t letter)
 {
+	/*
+	Write a single character to the LCD display.
+	*/
+
     GPIOA->BSRR = GPIO_PIN_0; // RS = 1
     GPIOA->BRR  = GPIO_PIN_1; // RW = 0
     GPIOA->BRR  = GPIO_PIN_4; // E = 0
@@ -514,6 +491,10 @@ void LCD_write_char(uint8_t letter)
 
 void set_bits(uint8_t bits)
 	{
+
+	/*
+	Directly set bits on the wires going to the LCD.
+	*/
 
 	GPIOC->BRR = GPIO_PIN_0;
 	GPIOC->BRR = GPIO_PIN_1;
@@ -598,7 +579,12 @@ void set_bits(uint8_t bits)
 
 }
 
-char keypad(void){
+char keypad(void)
+{
+	/*
+	"Listen" to the keypad and see what button is currently being pressed.
+	*/
+
 	C1_Port->BRR = C1_PIN; // reset low for column 1
 
 	C2_Port->BSRR = C2_PIN; // set high for column 2
@@ -650,122 +636,6 @@ char keypad(void){
 	return '\0'; // no key detected in C1, C2, or C3
 }
 
-int display_digit_on_leds(int digit)
-	{
-
-	switch (digit)
-
-		{
-
-		case 0:
-
-		GPIOC->BRR = GPIO_PIN_0;
-
-		GPIOC->BRR = GPIO_PIN_1;
-
-		GPIOC->BRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 1:
-
-		GPIOC->BRR = GPIO_PIN_0;
-
-		GPIOC->BRR = GPIO_PIN_1;
-
-		GPIOC->BSRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 2:
-
-		GPIOC->BRR = GPIO_PIN_0;
-
-		GPIOC->BSRR = GPIO_PIN_1;
-
-		GPIOC->BRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 3:
-
-		GPIOC->BRR = GPIO_PIN_0;
-
-		GPIOC->BSRR = GPIO_PIN_1;
-
-		GPIOC->BSRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 4:
-
-		GPIOC->BSRR = GPIO_PIN_0;
-
-		GPIOC->BRR = GPIO_PIN_1;
-
-		GPIOC->BRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 5:
-
-		GPIOC->BSRR = GPIO_PIN_0;
-
-		GPIOC->BRR = GPIO_PIN_1;
-
-		GPIOC->BSRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 6:
-
-		GPIOC->BSRR = GPIO_PIN_0;
-
-		GPIOC->BSRR = GPIO_PIN_1;
-
-		GPIOC->BRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		case 7:
-
-		GPIOC->BSRR = GPIO_PIN_0;
-
-		GPIOC->BSRR = GPIO_PIN_1;
-
-		GPIOC->BSRR = GPIO_PIN_2;
-
-		break;
-
-
-
-		default:
-
-		printf("Digit is too big! (< 7)\r\n");
-
-		return 1;
-
-	}
-
-
-
-	return 0;
-
-}
 
 
 
