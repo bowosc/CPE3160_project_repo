@@ -101,7 +101,7 @@ int main(void)
     /* Infinite loop */
     while (1)
     {
-    	DAC_write(DAC_volt_conv(2000));;   // 2 V high
+    	DAC_write(DAC_volt_conv(2000));   // 2 V high
 
 		for (i = 0; i < 100000; i++)
 		{

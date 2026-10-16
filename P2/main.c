@@ -1,11 +1,12 @@
 #include "main.h"
-#include "lcd.h"
+#include "dac.h"
 #include "keypad.h"
 
 #include <stdio.h>
 #include <string.h>
 
 void SystemClock_Config(void);
+static void MX_GPIO_Init(void);
 
 // KEYPAD PINOUT
 // PB0-6 => P0-6
@@ -18,7 +19,7 @@ void SystemClock_Config(void);
 // PA5 => SCK
 // PA7 => SDO (wired to the DAC's SDI)
 
-void wave_step(int frequency, int duty_cycle, char* waveform);
+void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave);
 
 int main(void)
 {
@@ -115,6 +116,7 @@ int main(void)
 	GPIOB->BSRR = C1_PIN | C2_PIN | C3_PIN;
 
 	// DAC init
+
 	MX_GPIO_Init();
 	DAC_init();
 	DAC_write(DAC_volt_conv(2000)); // high voltage
@@ -123,8 +125,6 @@ int main(void)
 	GPIOB->BSRR = GPIO_PIN_8;
 	HAL_Delay(500);
 	GPIOB->BRR = GPIO_PIN_8;
-
-	volatile uint32_t i;
 
 	// "Upon power-up, the function generator will display
 	//  a 100 Hz square wave with 50% duty cycle."
@@ -142,13 +142,32 @@ int main(void)
 	//	c. The 0 key will reset the duty cycle to 50%
 	//	d. The keys ✱, 0, and # will not affect the sine, sawtooth, or triangle waveforms.
 
-	int MAX_STEPS_PER_SECOND = 10000; // TODO: find this number. idk this number
+	int MAX_STEPS_PER_SECOND = 147000; // TODO: find this number. idk this number
 	int step_counter = 0; // counter
 
 	int wave_frequency = 100; // in Hz
-	int duty_cycle = 50; // out of 100
+	int duty_cycle = 72; // out of 100
 	char* waveform_type = "square"; // out of "square", "sine", "triangle", "sawtooth"
 
+
+	// TEST LOOP
+//	volatile uint32_t i;
+//	while (1)
+//	    {
+//	    	DAC_write(DAC_volt_conv(2000));   // 2 V high
+//
+//			for (i = 0; i < 100000; i++)
+//			{
+//			}
+//
+//			DAC_write(DAC_volt_conv(1000));   // 1 V low
+//
+//			for (i = 0; i < 300000; i++)
+//			{
+//			}
+//
+//
+//	    }
 	while (1) {
 		char key = keypad();
 
@@ -167,12 +186,19 @@ int main(void)
 		else if (key == '#') duty_cycle += 10;
 		else if (key == '0') duty_cycle = 50;
 
+		// dont want to spam it (debounce)
+		if (key == '*' || key == '#') HAL_Delay(200); // 0.2s
+
 		if (duty_cycle < 10) duty_cycle = 10;
 		if (duty_cycle > 90) duty_cycle = 90;
 
 
-		// TODO double check this math lol
-		max_steps_per_wave = MAX_STEPS_PER_SECOND / frequency;
+		// e.g. if the STM could handle 1000 steps per second
+		// and we wanted to do waves at 5 per second (5Hz), then
+		// max_steps_per_wave == 1000 / 5 == 20
+		// so a 75% square wave would stay on until step 15, then turn off,
+		// and would turn on again (at step 0) when the counter is reset after step 20.
+		int max_steps_per_wave = MAX_STEPS_PER_SECOND / wave_frequency;
 
 
 		// end of this wave, time for the next
@@ -181,12 +207,10 @@ int main(void)
 		}
 
 		// frequency is handled above, not in this function
-		wave_step(duty_cycle, waveform_type, step_counter, total_steps = MAX_STEPS);
+		wave_step(duty_cycle, waveform_type, step_counter, max_steps_per_wave);
 		step_counter++;
 
 
-//		// If the key is pressed, wait for a bit.
-//		if (key != '\0') HAL_Delay(20);
 	}
 }
 
@@ -200,16 +224,16 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 	 	 "square", "sine", "triangle", "sawtooth"
 
 	 */
-	Vmax = 3000; // mV
-	Vmin = 0;
+	int V_HIGH = 3000; // mV
+	int V_LOW = 0;
 
-	def go_high() {
-		DAC_write(DAC_volt_conv(Vmax));
+	void go_high() {
+		DAC_write(DAC_volt_conv(V_HIGH));
 	}
-	def go_low() {
-		DAC_write(DAC_volt_conv(Vmin));
+	void go_low() {
+		DAC_write(DAC_volt_conv(V_LOW));
 	}
-	def set_voltage_as_percentage(int percentage) {
+	void set_voltage_as_percentage(int percentage) {
 
 		// gotta do multiplication first so the division works, remember these are all ints
 		int mv_voltage = (3000 * percentage) / 100;
@@ -217,7 +241,13 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 		DAC_write(DAC_volt_conv(mv_voltage));
 	}
 
-	if (strcmp("square", waveform)) {
+	// TEST MODe
+//	if (step > ((max_steps_per_wave * 50) / 100)) go_high();
+//	else go_low();
+//	return;
+	// END TEST MODE
+
+	if (strcmp("square", waveform) == 0) {
 		// --__--__--__--__
 
 		// ex: duty cycle is 70% (duty_cycle == 70)
@@ -227,28 +257,32 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 		//    == -------___-------___-------___-------___-------___
 
 		// gotta do multiplication first so the division works, remember these are all ints
-		step_at_which_to_set_the_signal_low = (max_steps_per_wave * duty_cycle) / 100;
+		int step_at_which_to_set_the_signal_low = (max_steps_per_wave * duty_cycle) / 100;
 
-		if (step == 0) go_high();
-		if (step == step_at_which_to_set_the_signal_low) go_low();
+		if (step >= step_at_which_to_set_the_signal_low) go_low();
+		else go_high();
 
-	} else if (strcmp("sine", waveform)) {
-		//  ~~~~~~~~
+	} else if (strcmp("sine", waveform) == 0) {
 		// should probably be a pre-computed look-up table, see directions
 
-	} else if (strcmp("triangle", waveform)) {
-		//  /\/\/\/\/\
+	} else if (strcmp("triangle", waveform) == 0) {
 
 
-	} else if (strcmp("sawtooth", waveform)) {
-		//  /|/|/|/|/|/|
 
-		percent_of_wave_complete = (step * 100) / max_steps_per_wave;
+	} else if (strcmp("sawtooth", waveform) == 0) {
+
+		int percent_of_wave_complete = (step * 100) / max_steps_per_wave;
 		set_voltage_as_percentage(percent_of_wave_complete);
 
 	} else {
+		// default to 55% duty square wave
+		int step_at_which_to_set_the_signal_low = (max_steps_per_wave * 55) / 100;
 
-		println("Invalid waveform type!\n");
+		if (step == 0) go_high();
+		else if (step == step_at_which_to_set_the_signal_low) go_low();
+
+
+
 	}
 
 
@@ -293,7 +327,13 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 
 
 
-
+static void MX_GPIO_Init(void)
+{
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOH_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+}
 
 // ALL THAT FOLLOWS IS STMSLOP
 
