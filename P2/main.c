@@ -7,17 +7,6 @@
 
 void SystemClock_Config(void);
 
-// LCD PINOUT
-// PC0-PC7 => D0-D7
-// GND => K
-// 5V => A
-// GND => VSS
-// 5V => VDD
-// 3v3 => Potentiometer => V0
-// PA0 => RS
-// PA1 => RW
-// PA4 => E
-
 // KEYPAD PINOUT
 // PB0-6 => P0-6
 
@@ -137,7 +126,6 @@ int main(void)
 
 	volatile uint32_t i;
 
-
 	// "Upon power-up, the function generator will display
 	//  a 100 Hz square wave with 50% duty cycle."
 
@@ -192,7 +180,8 @@ int main(void)
 			step_counter = 0;
 		}
 
-		wave_step(wave_frequency, duty_cycle, waveform_type, step_counter, total_steps = MAX_STEPS);
+		// frequency is handled above, not in this function
+		wave_step(duty_cycle, waveform_type, step_counter, total_steps = MAX_STEPS);
 		step_counter++;
 
 
@@ -203,27 +192,59 @@ int main(void)
 
 
 
-void wave_step(int frequency, int duty_cycle, char* waveform, int step, int max_steps_per_wave) {
+void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave) {
 	/*
 
-	 Frequency is in Hz.
 	 Duty_cycle should only affect the square waveform.
 	 Waveform should be one of the following:
 	 	 "square", "sine", "triangle", "sawtooth"
 
 	 */
+	Vmax = 3000; // mV
+	Vmin = 0;
+
+	def go_high() {
+		DAC_write(DAC_volt_conv(Vmax));
+	}
+	def go_low() {
+		DAC_write(DAC_volt_conv(Vmin));
+	}
+	def set_voltage_as_percentage(int percentage) {
+
+		// gotta do multiplication first so the division works, remember these are all ints
+		int mv_voltage = (3000 * percentage) / 100;
+
+		DAC_write(DAC_volt_conv(mv_voltage));
+	}
+
 	if (strcmp("square", waveform)) {
+		// --__--__--__--__
 
+		// ex: duty cycle is 70% (duty_cycle == 70)
+		//     max_steps_per_wave == 10000
+		// so (max_steps_per_wave * duty cycle) / 100 == max_steps_per_wave * (duty cycle / 100)
+		//    == 10000 * (70/100) == 7000
+		//    == -------___-------___-------___-------___-------___
 
+		// gotta do multiplication first so the division works, remember these are all ints
+		step_at_which_to_set_the_signal_low = (max_steps_per_wave * duty_cycle) / 100;
+
+		if (step == 0) go_high();
+		if (step == step_at_which_to_set_the_signal_low) go_low();
 
 	} else if (strcmp("sine", waveform)) {
-
+		//  ~~~~~~~~
+		// should probably be a pre-computed look-up table, see directions
 
 	} else if (strcmp("triangle", waveform)) {
+		//  /\/\/\/\/\
 
 
 	} else if (strcmp("sawtooth", waveform)) {
+		//  /|/|/|/|/|/|
 
+		percent_of_wave_complete = (step * 100) / max_steps_per_wave;
+		set_voltage_as_percentage(percent_of_wave_complete);
 
 	} else {
 
