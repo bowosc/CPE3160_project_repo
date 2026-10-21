@@ -19,7 +19,41 @@ static void MX_GPIO_Init(void);
 // PA5 => SCK
 // PA7 => SDO (wired to the DAC's SDI)
 
-void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave);
+int MAX_STEPS_PER_SECOND = 40000000; // 80MHz max? //previously 147000; // TODO: find this number. idk this number
+int step_counter = 0; // counter
+
+volatile int wave_frequency = 100; // in Hz
+volatile int duty_cycle = 72; // out of 100. TODO make this 50 for final submission
+const char* waveform_type = "square"; // out of "square", "sine", "triangle", "sawtooth"
+
+
+void wave_step(int duty_cycle, const char* waveform_type, int step, int max_steps_per_wave);
+
+#define STEPS_PER_SECOND 10000
+
+void TIM2_IRQHandler(void)
+{
+    if (TIM2->SR & TIM_SR_UIF) {
+        TIM2->SR = ~TIM_SR_UIF;
+
+        int max_steps_per_wave = STEPS_PER_SECOND / wave_frequency;
+
+        // Also handles changing frequency partway through a wave.
+        if (step_counter >= max_steps_per_wave) {
+            step_counter = 0;
+        }
+
+        wave_step(duty_cycle, waveform_type,
+                  step_counter, max_steps_per_wave);
+
+        step_counter++;
+
+        if (step_counter >= max_steps_per_wave) {
+            step_counter = 0;
+        }
+    }
+}
+
 
 int main(void)
 {
@@ -27,6 +61,8 @@ int main(void)
 
 	SystemClock_Config();
 
+	// clok
+	RCC->AHB2ENR |= (RCC_AHB2ENR_GPIOAEN | RCC_AHB2ENR_GPIOCEN);
 
 	// === ASSIGNING PINS AND WHATEVER ===
 
@@ -142,15 +178,30 @@ int main(void)
 	//	c. The 0 key will reset the duty cycle to 50%
 	//	d. The keys ✱, 0, and # will not affect the sine, sawtooth, or triangle waveforms.
 
-	int MAX_STEPS_PER_SECOND = 147000; // TODO: find this number. idk this number
-	int step_counter = 0; // counter
-
-	int wave_frequency = 100; // in Hz
-	int duty_cycle = 72; // out of 100
-	char* waveform_type = "square"; // out of "square", "sine", "triangle", "sawtooth"
 
 
-	// TEST LOOP
+
+	// === TIMER STUFF ===
+	// use timer to call wave_step every clk cycle
+	// tim2 runs at 80MHz
+	// copied from slides
+
+	RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN;
+
+	TIM2->PSC = 0; // no prescaler
+	TIM2->ARR = 7999; // 80 MHz / 8000 = 10,000 updates/sec
+	TIM2->CNT = 0;
+
+	TIM2->EGR = TIM_EGR_UG;  // load timer settings
+	TIM2->SR = 0; // clear pending flags
+	TIM2->DIER = TIM_DIER_UIE;
+
+	NVIC_EnableIRQ(TIM2_IRQn);
+	TIM2->CR1 |= TIM_CR1_CEN;
+
+
+
+	// === TEST LOOP ===
 //	volatile uint32_t i;
 //	while (1)
 //	    {
@@ -168,6 +219,8 @@ int main(void)
 //
 //
 //	    }
+
+
 	while (1) {
 		char key = keypad();
 
@@ -193,30 +246,12 @@ int main(void)
 		if (duty_cycle > 90) duty_cycle = 90;
 
 
-		// e.g. if the STM could handle 1000 steps per second
-		// and we wanted to do waves at 5 per second (5Hz), then
-		// max_steps_per_wave == 1000 / 5 == 20
-		// so a 75% square wave would stay on until step 15, then turn off,
-		// and would turn on again (at step 0) when the counter is reset after step 20.
-		int max_steps_per_wave = MAX_STEPS_PER_SECOND / wave_frequency;
-
-
-		// end of this wave, time for the next
-		if (step_counter >= max_steps_per_wave) {
-			step_counter = 0;
-		}
-
-		// frequency is handled above, not in this function
-		wave_step(duty_cycle, waveform_type, step_counter, max_steps_per_wave);
-		step_counter++;
-
-
 	}
 }
 
 
 
-void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave) {
+void wave_step(int duty_cycle, const char* waveform_type, int step, int max_steps_per_wave) {
 	/*
 
 	 Duty_cycle should only affect the square waveform.
@@ -241,13 +276,17 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 		DAC_write(DAC_volt_conv(mv_voltage));
 	}
 
+
+
+
+
 	// TEST MODe
-//	if (step > ((max_steps_per_wave * 50) / 100)) go_high();
-//	else go_low();
-//	return;
+	//	if (step > ((max_steps_per_wave * 50) / 100)) go_high();
+	//	else go_low();
+	//	return;
 	// END TEST MODE
 
-	if (strcmp("square", waveform) == 0) {
+	if (strcmp("square", waveform_type) == 0) {
 		// --__--__--__--__
 
 		// ex: duty cycle is 70% (duty_cycle == 70)
@@ -262,14 +301,14 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 		if (step >= step_at_which_to_set_the_signal_low) go_low();
 		else go_high();
 
-	} else if (strcmp("sine", waveform) == 0) {
+	} else if (strcmp("sine", waveform_type) == 0) {
 		// should probably be a pre-computed look-up table, see directions
 
-	} else if (strcmp("triangle", waveform) == 0) {
+	} else if (strcmp("triangle", waveform_type) == 0) {
 
 
 
-	} else if (strcmp("sawtooth", waveform) == 0) {
+	} else if (strcmp("sawtooth", waveform_type) == 0) {
 
 		int percent_of_wave_complete = (step * 100) / max_steps_per_wave;
 		set_voltage_as_percentage(percent_of_wave_complete);
@@ -284,6 +323,7 @@ void wave_step(int duty_cycle, char* waveform, int step, int max_steps_per_wave)
 
 
 	}
+
 
 
 	return;
