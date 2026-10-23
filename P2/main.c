@@ -4,6 +4,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
+
 
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
@@ -27,33 +29,45 @@ volatile int duty_cycle = 72; // out of 100. TODO make this 50 for final submiss
 const char* waveform_type = "square"; // out of "square", "sine", "triangle", "sawtooth"
 
 
-void wave_step(int duty_cycle, const char* waveform_type, int step, int max_steps_per_wave);
+int sine_table[60];
 
-#define STEPS_PER_SECOND 10000
-
-void TIM2_IRQHandler(void)
-{
-    if (TIM2->SR & TIM_SR_UIF) {
-        TIM2->SR = ~TIM_SR_UIF;
-
-        int max_steps_per_wave = STEPS_PER_SECOND / wave_frequency;
-
-        // Also handles changing frequency partway through a wave.
-        if (step_counter >= max_steps_per_wave) {
-            step_counter = 0;
-        }
-
-        wave_step(duty_cycle, waveform_type,
-                  step_counter, max_steps_per_wave);
-
-        step_counter++;
-
-        if (step_counter >= max_steps_per_wave) {
-            step_counter = 0;
-        }
+void make_sine_table(void) {
+    for (int i = 0; i < 60; i++) {
+        sine_table[i] = (int)(
+            (1000.0 + 1000.0 * sin(2.0 * 3.14159265 * i / 60.0)) * 6/7
+        );
     }
 }
 
+
+void wave_step(int duty_cycle, const char* waveform_type, int step, int max_steps_per_wave);
+
+#define STEPS_PER_SECOND 20000 //10300 //5000 // 10000
+
+void TIM2_IRQHandler(void)
+{
+    static unsigned int phase = 0;
+
+    if (TIM2->SR & TIM_SR_UIF) {
+        TIM2->SR = ~TIM_SR_UIF;
+
+        int frequency = wave_frequency;
+
+        // Round up the number of sample positions per wave.
+        int samples = (STEPS_PER_SECOND + frequency - 1) / frequency;
+
+        // Map fractional phase to your existing waveform sample positions.
+        int step = (phase * samples) / STEPS_PER_SECOND;
+
+        wave_step(duty_cycle, waveform_type, step, samples);
+
+        phase += frequency;
+
+        if (phase >= STEPS_PER_SECOND) {
+            phase -= STEPS_PER_SECOND;
+        }
+    }
+}
 
 int main(void)
 {
@@ -155,7 +169,7 @@ int main(void)
 
 	MX_GPIO_Init();
 	DAC_init();
-	DAC_write(DAC_volt_conv(2000)); // high voltage
+	DAC_write(DAC_volt_conv(3000)); // high voltage
 
 	// flicker LED to show we're turning on
 	GPIOB->BSRR = GPIO_PIN_8;
@@ -164,6 +178,8 @@ int main(void)
 
 	// "Upon power-up, the function generator will display
 	//  a 100 Hz square wave with 50% duty cycle."
+
+
 
 	// "The keypad buttons 1-5 will set the waveform frequency
 	// in 100 Hz increments (1 for 100 Hz, 2 for 200 Hz, etc)."
@@ -178,6 +194,7 @@ int main(void)
 	//	c. The 0 key will reset the duty cycle to 50%
 	//	d. The keys ✱, 0, and # will not affect the sine, sawtooth, or triangle waveforms.
 
+	make_sine_table();
 
 
 
@@ -189,7 +206,7 @@ int main(void)
 	RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN;
 
 	TIM2->PSC = 0; // no prescaler
-	TIM2->ARR = 7999; // 80 MHz / 8000 = 10,000 updates/sec
+	TIM2->ARR = 4079; //3999; //7999; // 15999;
 	TIM2->CNT = 0;
 
 	TIM2->EGR = TIM_EGR_UG;  // load timer settings
@@ -240,11 +257,12 @@ int main(void)
 		else if (key == '0') duty_cycle = 50;
 
 		// dont want to spam it (debounce)
-		if (key == '*' || key == '#') HAL_Delay(200); // 0.2s
+		// if (key == '*' || key == '#') HAL_Delay(200); // 0.2s
 
 		if (duty_cycle < 10) duty_cycle = 10;
 		if (duty_cycle > 90) duty_cycle = 90;
 
+		HAL_Delay(200);
 
 	}
 }
@@ -259,8 +277,10 @@ void wave_step(int duty_cycle, const char* waveform_type, int step, int max_step
 	 	 "square", "sine", "triangle", "sawtooth"
 
 	 */
-	int V_HIGH = 3000; // mV
-	int V_LOW = 0;
+//	int V_HIGH = 3000; //3000; // mV
+//	int V_LOW = 0;
+	int V_HIGH = sine_table[15];  // AAAA
+	int V_LOW  = sine_table[45];
 
 	void go_high() {
 		DAC_write(DAC_volt_conv(V_HIGH));
@@ -271,13 +291,10 @@ void wave_step(int duty_cycle, const char* waveform_type, int step, int max_step
 	void set_voltage_as_percentage(int percentage) {
 
 		// gotta do multiplication first so the division works, remember these are all ints
-		int mv_voltage = (3000 * percentage) / 100;
+		int mv_voltage = (V_LOW + ((V_HIGH - V_LOW) * percentage) / 100);
 
 		DAC_write(DAC_volt_conv(mv_voltage));
 	}
-
-
-
 
 
 	// TEST MODe
@@ -296,21 +313,42 @@ void wave_step(int duty_cycle, const char* waveform_type, int step, int max_step
 		//    == -------___-------___-------___-------___-------___
 
 		// gotta do multiplication first so the division works, remember these are all ints
-		int step_at_which_to_set_the_signal_low = (max_steps_per_wave * duty_cycle) / 100;
+		int step_at_which_to_set_the_signal_high= (max_steps_per_wave * duty_cycle) / 100;
 
-		if (step >= step_at_which_to_set_the_signal_low) go_low();
-		else go_high();
+		if (step < step_at_which_to_set_the_signal_high) {
+			go_high();
+		} else {
+			go_low();
+		}
 
 	} else if (strcmp("sine", waveform_type) == 0) {
 		// should probably be a pre-computed look-up table, see directions
 
+		int table_index = (step * 60) / max_steps_per_wave;
+
+//		set_voltage_as_percentage(sine_table[table_index]);
+		DAC_write(DAC_volt_conv(sine_table[table_index]));
+
 	} else if (strcmp("triangle", waveform_type) == 0) {
 
+	    int halfway = max_steps_per_wave / 2;
+	    int percent_of_wave_complete;
 
+	    if (step <= halfway) {
+	        // First half: rise from 0 V to 3 V
+	        percent_of_wave_complete = (step * 100) / halfway;
+	    } else {
+	        // Second half: fall from 3 V back to 0 V
+	        percent_of_wave_complete =
+	                ((max_steps_per_wave - 1 - step) * 100) /
+	                (max_steps_per_wave - 1 - halfway);
+	    }
+
+	    set_voltage_as_percentage(percent_of_wave_complete);
 
 	} else if (strcmp("sawtooth", waveform_type) == 0) {
 
-		int percent_of_wave_complete = (step * 100) / max_steps_per_wave;
+		int percent_of_wave_complete = (step * 100) / (max_steps_per_wave - 1);
 		set_voltage_as_percentage(percent_of_wave_complete);
 
 	} else {
@@ -328,6 +366,7 @@ void wave_step(int duty_cycle, const char* waveform_type, int step, int max_step
 
 	return;
 }
+
 
 
 
