@@ -206,7 +206,7 @@ int main(void)
 	RCC->APB1ENR1 |= RCC_APB1ENR1_TIM2EN;
 
 	TIM2->PSC = 0; // no prescaler
-	TIM2->ARR = 4079; //3999; //7999; // 15999;
+	TIM2->ARR = 4079; // slightly off (2%) bc freq is slightly off. //3999; //7999; // 15999;
 	TIM2->CNT = 0;
 
 	TIM2->EGR = TIM_EGR_UG;  // load timer settings
