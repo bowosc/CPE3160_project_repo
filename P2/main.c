@@ -217,7 +217,6 @@ int main(void)
 	TIM2->CR1 |= TIM_CR1_CEN;
 
 
-
 	// === TEST LOOP ===
 //	volatile uint32_t i;
 //	while (1)
