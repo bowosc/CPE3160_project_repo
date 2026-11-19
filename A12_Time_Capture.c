@@ -59,13 +59,10 @@ void LCD_show_duty(uint32_t duty);
 
 int main(void)
 {
-    /* USER CODE BEGIN 1 */
-    /* USER CODE END 1 */
 
     SystemClock_Config();
     MX_GPIO_Init();
 
-    /* USER CODE BEGIN 2 */
     delay_init();
     LCD_init();
 
@@ -74,14 +71,9 @@ int main(void)
 
     setup_input_capture();
     __enable_irq();
-    /* USER CODE END 2 */
 
-    /* USER CODE BEGIN WHILE */
     while (1)
     {
-        /* USER CODE END WHILE */
-
-        /* USER CODE BEGIN 3 */
         if (new_duty) {
             new_duty = 0;
             LCD_show_duty(duty_tenths);
@@ -89,23 +81,21 @@ int main(void)
 
         delay_ms(100);
     }
-    /* USER CODE END 3 */
 }
 
 void SystemClock_Config(void)
 {
-    // Enable the internal 16 MHz clock.
-    RCC->CR |= (0x1 << 8);
+    RCC->CR |= (0x1 << 8); // enable
 
     while (!(RCC->CR & (0x1 << 10))) {}
 
-    // Select HSI as the system clock.
+    // select HSI as the system clock.
     RCC->CFGR &= ~(0x3 << 0);
     RCC->CFGR |= (0x1 << 0);
 
     while ((RCC->CFGR & (0x3 << 2)) != (0x1 << 2)) {}
 
-    // No division on the AHB or APB clocks.
+    // no division on the AHB or APB clocks
     RCC->CFGR &= ~(0xF << 4);
     RCC->CFGR &= ~(0x7 << 8);
     RCC->CFGR &= ~(0x7 << 11);
@@ -116,70 +106,69 @@ void SystemClock_Config(void)
 
 static void MX_GPIO_Init(void)
 {
-    // Enable GPIOA, GPIOB and GPIOC.
-    RCC->AHB2ENR |= (0x1 << 0);
-    RCC->AHB2ENR |= (0x1 << 1);
-    RCC->AHB2ENR |= (0x1 << 2);
+    RCC->AHB2ENR |= (0x1 << 0); // gpio a 
+    RCC->AHB2ENR |= (0x1 << 1); // gpio b
+    RCC->AHB2ENR |= (0x1 << 2); // gpio c
 
     (void)RCC->AHB2ENR;
 
-    // PA0: RS output.
+    // PA0 is RS 
     GPIOA->BRR = (0x1 << 0);
     GPIOA->MODER &= ~(0x3 << 0);
     GPIOA->MODER |= (0x1 << 0);
     GPIOA->OTYPER &= ~(0x1 << 0);
     GPIOA->PUPDR &= ~(0x3 << 0);
 
-    // PA1: RW output.
+    // PA1 is RW 
     GPIOA->BRR = (0x1 << 1);
     GPIOA->MODER &= ~(0x3 << 2);
     GPIOA->MODER |= (0x1 << 2);
     GPIOA->OTYPER &= ~(0x1 << 1);
     GPIOA->PUPDR &= ~(0x3 << 2);
 
-    // PA4: Enable output.
+    // PA4 is EN
     GPIOA->BRR = (0x1 << 4);
     GPIOA->MODER &= ~(0x3 << 8);
     GPIOA->MODER |= (0x1 << 8);
     GPIOA->OTYPER &= ~(0x1 << 4);
     GPIOA->PUPDR &= ~(0x3 << 8);
 
-    // Clear all eight LCD data bits.
+    // clear lcd data bits
     GPIOC->BRR = (0xFF << 0);
 
-    // PC0 output.
+    // PC0 out
     GPIOC->MODER &= ~(0x3 << 0);
     GPIOC->MODER |= (0x1 << 0);
 
-    // PC1 output.
+    // PC1 out
     GPIOC->MODER &= ~(0x3 << 2);
     GPIOC->MODER |= (0x1 << 2);
 
-    // PC2 output.
+    // PC2 out
     GPIOC->MODER &= ~(0x3 << 4);
     GPIOC->MODER |= (0x1 << 4);
 
-    // PC3 output.
+    // PC3 out
     GPIOC->MODER &= ~(0x3 << 6);
     GPIOC->MODER |= (0x1 << 6);
 
-    // PC4 output.
+    // guess what... PC4 out
     GPIOC->MODER &= ~(0x3 << 8);
     GPIOC->MODER |= (0x1 << 8);
 
-    // PC5 output.
+    // PC5 out
     GPIOC->MODER &= ~(0x3 << 10);
     GPIOC->MODER |= (0x1 << 10);
 
-    // PC6 output.
+    // PC6 out
     GPIOC->MODER &= ~(0x3 << 12);
     GPIOC->MODER |= (0x1 << 12);
 
-    // PC7 output.
+    // PC7 out
     GPIOC->MODER &= ~(0x3 << 14);
     GPIOC->MODER |= (0x1 << 14);
 
-    // Set the data pins to push-pull.
+    // set data pins to push-pull
     GPIOC->OTYPER &= ~(0x1 << 0);
     GPIOC->OTYPER &= ~(0x1 << 1);
     GPIOC->OTYPER &= ~(0x1 << 2);
@@ -189,7 +178,7 @@ static void MX_GPIO_Init(void)
     GPIOC->OTYPER &= ~(0x1 << 6);
     GPIOC->OTYPER &= ~(0x1 << 7);
 
-    // Disable pull-up and pull-down resistors.
+    // turn off pull-ups and pull-downs
     GPIOC->PUPDR &= ~(0x3 << 0);
     GPIOC->PUPDR &= ~(0x3 << 2);
     GPIOC->PUPDR &= ~(0x3 << 4);
@@ -200,11 +189,10 @@ static void MX_GPIO_Init(void)
     GPIOC->PUPDR &= ~(0x3 << 14);
 }
 
-/* USER CODE BEGIN 4 */
 
 void delay_init(void)
 {
-    // Enable TIM6.
+    // enable TIM6.
     RCC->APB1ENR1 |= (0x1 << 4);
 
     (void)RCC->APB1ENR1;
@@ -212,15 +200,15 @@ void delay_init(void)
     TIM6->CR1 = 0;
     TIM6->DIER = 0;
 
-    // 16 MHz / 16 = 1 MHz.
+    // 16 MHz / 16 = 1 MHz
     TIM6->PSC = 15;
     TIM6->ARR = 0xFFFF;
 
-    // Load the prescaler and clear flags.
+    // load prescaler and clear flags
     TIM6->EGR = (0x1 << 0);
     TIM6->SR = 0;
 
-    // Start TIM6.
+    // start TIM6! 
     TIM6->CR1 |= (0x1 << 0);
 }
 
@@ -228,7 +216,7 @@ void delay_us(uint16_t us)
 {
     uint16_t start = TIM6->CNT;
 
-    // The cast handles the counter rolling over.
+    // the cast handles the counter rolling over
     while ((uint16_t)(TIM6->CNT - start) < us) {}
 }
 
@@ -246,46 +234,47 @@ void setup_input_capture(void)
     RCC->APB1ENR1 |= (0x1 << 0);
 
     (void)RCC->APB1ENR1;
+    //RCC->APB1ENR1;
 
-    // PB3: alternate function mode.
+    // set pb3 t alternate function mode.
     GPIOB->MODER &= ~(0x3 << 6);
     GPIOB->MODER |= (0x2 << 6);
 
     GPIOB->PUPDR &= ~(0x3 << 6);
 
-    // AF1 connects PB3 to TIM2 channel 2.
+    // use AF1 to cnct PB3 to TIM2 channel 2
     GPIOB->AFR[0] &= ~(0xF << 12);
     GPIOB->AFR[0] |= (0x1 << 12);
 
-    TIM2->CR1 = 0;
+    TIM2->CR1 = 0; // 0
     TIM2->DIER = 0;
     TIM2->CCER = 0;
     TIM2->SMCR = 0;
     TIM2->CCMR1 = 0;
 
-    // Each timer count equals one microsecond.
+    // 1 tick = 1 ms
     TIM2->PSC = 15;
     TIM2->ARR = 0xFFFFFFFF;
     TIM2->CNT = 0;
 
-    // Channel 2 directly captures PB3.
+    // channel 2 gets pb3
     TIM2->CCMR1 |= (0x1 << 8);
 
-    // Channel 1 indirectly captures the same input.
+    // channel 1 also gets pb3
     TIM2->CCMR1 |= (0x1 << 1);
 
-    // Channel 1 captures falling edges.
+    // falling edge
     TIM2->CCER |= (0x1 << 1);
 
-    // Enable both capture channels.
+    // turn on channels
     TIM2->CCER |= (0x1 << 0);
     TIM2->CCER |= (0x1 << 4);
 
-    // Select TI2 as the trigger.
+    // select TI2 as the trigger
     TIM2->SMCR |= (0x1 << 6);
     TIM2->SMCR |= (0x1 << 5);
 
-    // Reset the counter at each rising edge.
+    // rst the counter on tick.
     TIM2->SMCR |= (0x1 << 2);
 
     TIM2->EGR = (0x1 << 0);
@@ -293,13 +282,13 @@ void setup_input_capture(void)
 
     first_rising = 1;
 
-    // Enable the channel 2 capture interrupt.
+    // enabj the channel 2 capture interrupt
     TIM2->DIER |= (0x1 << 2);
 
     NVIC_ClearPendingIRQ(TIM2_IRQn);
     NVIC_EnableIRQ(TIM2_IRQn);
 
-    // Start TIM2.
+    // start tim2
     TIM2->CR1 |= (0x1 << 0);
 }
 
@@ -308,29 +297,26 @@ void TIM2_IRQHandler(void)
     uint32_t flags = TIM2->SR;
 
     if (flags & (0x1 << 2)) {
-        // Reading these registers clears their capture flags.
+        // if you read these registers it clears their capture flags!!
         uint32_t period = TIM2->CCR2;
         uint32_t high_time = TIM2->CCR1;
         uint32_t missed = TIM2->SR;
 
-        // Clear overcapture flags without clearing other pending flags.
+        // clear "overcapture" flags 
         TIM2->SR = ~(0x1 << 9);
         TIM2->SR = ~(0x1 << 10);
 
-        // The first rising edge only starts the measurement.
+        // ignore first tick
         if (first_rising) {
             first_rising = 0;
             return;
         }
 
-        if ((flags & (0x1 << 1)) &&
-            !(missed & (0x1 << 9)) &&
-            !(missed & (0x1 << 10)) &&
-            period > 0 && high_time <= period) {
+        if ((flags & (0x1 << 1)) && !(missed & (0x1 << 9)) && // big if statement but i kinda like it
+        !(missed & (0x1 << 10)) && period > 0 && high_time <= period) {
 
-            // Store tenths of a percent: 500 means 50.0%.
-            duty_tenths =
-                ((uint64_t)high_time * 1000 + period / 2) / period;
+            // 100 => 10%, bc ms
+            duty_tenths = ((uint64_t)high_time * 1000 + period / 2) / period;
 
             new_duty = 1;
         }
@@ -343,84 +329,155 @@ void LCD_show_duty(uint32_t duty)
 
     duty = 1000 - duty;
 
-    snprintf(message, sizeof(message), "Duty: %3d.%d%%    ",
-             (int)(duty / 10), (int)(duty % 10));
+    // format string
+    snprintf(message, sizeof(message), "Duty: %3d.%d%%    ", (int)(duty / 10), (int)(duty % 10));
 
+    // print ts
     LCD_command(0x80);
     LCD_write_string(message);
 }
 
+
+
+/////// FROM PROJ 1 ////////////////////
+
+
 void LCD_init(void)
 {
-    GPIOA->BRR = (0x1 << 0);
-    GPIOA->BRR = (0x1 << 1);
-    GPIOA->BRR = (0x1 << 4);
+	/*
+	Start up the LCD screen.
+	*/
 
-    delay_ms(40);
+    GPIOA->BRR = GPIO_PIN_0; // RS = 0
+    GPIOA->BRR = GPIO_PIN_1; // RW = 0
+    GPIOA->BRR = GPIO_PIN_4; // E = 0
 
-    LCD_command(0x30);
-    delay_ms(5);
-
-    LCD_command(0x30);
-    delay_ms(1);
+    HAL_Delay(40);
 
     LCD_command(0x30);
+    HAL_Delay(5);
 
-    LCD_command(0x38);  // 8-bit mode, two lines.
-    LCD_command(0x08);  // Display off.
-    LCD_command(0x01);  // Clear screen.
-    LCD_command(0x06);  // Move cursor forward after each character.
-    LCD_command(0x0C);  // Display on, cursor off.
+    LCD_command(0x30);
+    HAL_Delay(1);
+
+    LCD_command(0x30);
+    HAL_Delay(1);
+
+    // set to 8 bit, 2 lines
+    LCD_command(0x38);
+
+    // turn off display
+    LCD_command(0x08);
+
+    // clear screen
+    LCD_command(0x01);
+    HAL_Delay(2);
+
+    // cursor goes right to left
+    LCD_command(0x06);
+
+    // display and cursor on
+    LCD_command(0x0F);
+    // no cursor version
+    // LCD_command(0x0C);
 }
 
 void LCD_command(uint8_t command)
 {
-    GPIOA->BRR = (0x1 << 0);  
-    GPIOA->BRR = (0x1 << 1);  
-    GPIOA->BRR = (0x1 << 4);  
+	/*
+	Sends a command to the LCD screen by setting the bits, then flicking enable on and off.
+	*/
+
+    GPIOA->BRR = GPIO_PIN_0; // RS = 0
+    GPIOA->BRR = GPIO_PIN_1; // RW = 0
+    GPIOA->BRR = GPIO_PIN_4; // E = 0
+    //GPIOA->BRR = GPIO_PIN_2; // E = 0
 
     set_bits(command);
-    delay_us(1);
 
-    GPIOA->BSRR = (0x1 << 4);
-    delay_us(1);
+    GPIOA->BSRR = GPIO_PIN_4; // E = 1
+    HAL_Delay(1);
+    GPIOA->BRR = GPIO_PIN_4;  // E = 0
 
-    GPIOA->BRR = (0x1 << 4);
-    delay_ms(2);
+    HAL_Delay(1);
 }
 
 void LCD_write_char(uint8_t letter)
 {
-    GPIOA->BSRR = (0x1 << 0);  
-    GPIOA->BRR = (0x1 << 1);
-    GPIOA->BRR = (0x1 << 4);
+	/*
+	Write a single character to the LCD display.
+	*/
+
+    GPIOA->BSRR = GPIO_PIN_0; // RS = 1
+    GPIOA->BRR  = GPIO_PIN_1; // RW = 0
+    GPIOA->BRR  = GPIO_PIN_4; // E = 0
 
     set_bits(letter);
-    delay_us(1);
 
-    GPIOA->BSRR = (0x1 << 4);
-    delay_us(1);
+    // enable then stop enabling. "writes" command so screen recieves it
+    GPIOA->BSRR = GPIO_PIN_4; // E = 1
+    HAL_Delay(1);
+    GPIOA->BRR = GPIO_PIN_4;  // E = 0
 
-    GPIOA->BRR = (0x1 << 4);
-    delay_us(50);
-}
-
-void LCD_write_string(const char *text)
-{
-    int i = 0;
-
-    while (text[i] != '\0') {
-        LCD_write_char(text[i]);
-        i++;
-    }
+    HAL_Delay(1);
 }
 
 void set_bits(uint8_t bits)
 {
-    // Update the eight data lines while Enable is low.
-    GPIOC->BRR = (0xFF << 0);
-    GPIOC->BSRR = (bits << 0);
+	/*
+	Directly set bits on the wires going to the LCD.
+	*/
+
+	GPIOC->BRR = GPIO_PIN_0;
+	GPIOC->BRR = GPIO_PIN_1;
+	GPIOC->BRR = GPIO_PIN_2;
+	GPIOC->BRR = GPIO_PIN_3;
+	GPIOC->BRR = GPIO_PIN_4;
+	GPIOC->BRR = GPIO_PIN_5;
+	GPIOC->BRR = GPIO_PIN_6;
+	GPIOC->BRR = GPIO_PIN_7;
+
+	if ((bits & 0b00000001) == 0b00000001)
+	{
+		GPIOC->BSRR = GPIO_PIN_0;
+	}
+
+	if ((bits & 0b00000010) == 0b00000010)
+	{
+		GPIOC->BSRR = GPIO_PIN_1;
+	}
+
+	if ((bits & 0b00000100) == 0b00000100)
+	{
+		GPIOC->BSRR = GPIO_PIN_2;
+	}
+
+	if ((bits & 0b00001000) == 0b00001000)
+	{
+		GPIOC->BSRR = GPIO_PIN_3;
+	}
+
+	if ((bits & 0b00010000) == 0b00010000)
+	{
+		GPIOC->BSRR = GPIO_PIN_4;
+	}
+
+	if ((bits & 0b00100000) == 0b00100000)
+	{
+		GPIOC->BSRR = GPIO_PIN_5;
+	}
+
+	if ((bits & 0b01000000) == 0b01000000)
+	{
+		GPIOC->BSRR = GPIO_PIN_6;
+	}
+
+	if ((bits & 0b10000000) == 0b10000000)
+	{
+		GPIOC->BSRR = GPIO_PIN_7;
+	}
 }
+
 
 /* USER CODE END 4 */
 
