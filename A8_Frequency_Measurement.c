@@ -16,20 +16,22 @@
 //volatile uint16_t prev = 0;
 
 
-
-#define SAMPLE_RATE_HZ  20000
-#define TURN_COUNTS 8 // raw ADC counts
+#define ENTRIES_IN_AVG_TABLE 10 //10
+#define SAMPLE_RATE_HZ 20000
+#define MIN_DIFFERENCE 32 //8 // raw ADC counts. minimum difference in reading (in mV) to confirm a crest/dip
 
 static volatile uint32_t sample_index;
 static volatile uint32_t period_samples;
 
-volatile uint32_t time_of_highest = 0;
-volatile uint32_t time_of_lowest = 0;
+//volatile uint32_t time_of_highest = 0;
+//volatile uint32_t time_of_lowest = 0;
 volatile int prev_period_vals_counter = 0;
 
 
 
-volatile uint16_t prev_period_vals[200];
+volatile uint16_t prev_period_vals[ENTRIES_IN_AVG_TABLE];
+
+
 volatile int counter = 0;
 
 
@@ -161,7 +163,7 @@ uint16_t ADC_to_mV(uint16_t value)
   int32_t mv = (int32_t)value * 3300; // 3300 is max v (in mv)
 
   mv = mv / 4095; //(4095 is high adc)
-  mv = mv - 3; // manual calibration
+  //  mv = mv - 3; // manual calibration
 
   if (mv < 0)
     mv = 0;
@@ -208,9 +210,7 @@ void ADC1_2_IRQHandler(void)
             peak_sample = now;
 
         // not early in the cycle AND we're def going down now. therefore we must have just gone over a crest
-        } else if (peak - value >= TURN_COUNTS) {
-
-        	//
+        } else if (peak - value >= MIN_DIFFERENCE) {
 
             // The drop confirms the crest. Use the timestamp of the peak.
             if (have_crest) {
@@ -219,11 +219,9 @@ void ADC1_2_IRQHandler(void)
                 period_samples = peak_sample - last_crest;
 
 
-                if (prev_period_vals_counter >= 200) prev_period_vals_counter = 0; // reset if needed
+                if (prev_period_vals_counter >= ENTRIES_IN_AVG_TABLE) prev_period_vals_counter = 0; // reset if needed
                 prev_period_vals[prev_period_vals_counter] = period_samples; // add to list
                 prev_period_vals_counter++; // tick up
-
-
             }
 
             last_crest = peak_sample;
@@ -242,7 +240,7 @@ void ADC1_2_IRQHandler(void)
             dip = value;
 
         // not early in the cycle AND we're def going up now. therefore we prob just went through a dip
-        } else if (value - dip >= TURN_COUNTS) {
+        } else if (value - dip >= MIN_DIFFERENCE) {
 
             rising = 1;
             peak = value;
@@ -304,27 +302,31 @@ int main(void)
 		uint32_t total_samples = 0;
 		uint32_t periods = 0;
 
-		for (uint32_t i = 0; i < 200; ++i) {
+		for (uint32_t i = 0; i < ENTRIES_IN_AVG_TABLE; ++i) {
 
-		    uint32_t samples = prev_period_vals[i];
+		    uint32_t sample = prev_period_vals[i];
 
-		    if (samples != 0U) {
-
-		        total_samples += samples;
-		        ++periods;
-
-		    }
+		    total_samples += sample;
+		    ++periods;
 		}
 
-		if (periods != 0U) {
+		if (periods != 0) {
 
-		    uint32_t frequency_hz = (SAMPLE_RATE_HZ * periods + total_samples / 2) / total_samples; // kinda gross but just f = 1/T
+
+//			uint32_t denom = total_samples / periods;
+//			uint32_t frequency_hz = 1/denom * ((SAMPLE_RATE_HZ * periods) + (total_samples / 2));
+
+
+		    uint32_t frequency_hz = (SAMPLE_RATE_HZ * periods) / total_samples; // kinda gross but just f = 1/T
+		    //  + total_samples / 2
 
 		    char line[32];
-		    
-		    
+
+
 		    // always 1Hz above for some reason
-		    frequency_hz - 1 = frequency_hz;
+		    // frequency_hz--;
+
+//		    if (frequency_hz == 2) frequency_hz = 1;
 
 		    snprintf(line, sizeof(line), "Frequency: %" PRIu32 " Hz\r\n", frequency_hz);
 		    UART_print(line);
