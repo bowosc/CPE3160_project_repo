@@ -21,6 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "stm32l4xx_hal_iwdg.h"
 
 /* USER CODE END Includes */
 
@@ -43,7 +44,7 @@
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-WWDG_HandleTypeDef hwwdg;
+IWDG_HandleTypeDef watchdog;
 
 /* USER CODE END PV */
 
@@ -52,7 +53,7 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
-static void MX_WWDG_Init(void);
+static void Start_IWDG(void);
 
 /* USER CODE END PFP */
 
@@ -92,12 +93,17 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+
+  /* Turn on the onboard LED every time the STM32 boots. */
+  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_SET);
   HAL_Delay(500);
 
-  /* Turn on the onboard LED before starting the watchdog. */
-  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_SET);
+  /* Leave a visible gap before the next reboot. */
+  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
+  HAL_Delay(500);
 
-  MX_WWDG_Init();
+  /* Start the IWDG after showing the boot indication. */
+  Start_IWDG();
 
   /* USER CODE END 2 */
 
@@ -109,7 +115,7 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-    /* Do not refresh the watchdog. Let it expire and reset the STM32. */
+    /* Do not refresh the IWDG. Its timeout will reboot the STM32. */
 
   }
   /* USER CODE END 3 */
@@ -237,19 +243,17 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-static void MX_WWDG_Init(void)
+
+static void Start_IWDG(void)
 {
-  /* Enable the watchdog peripheral clock. */
-  __HAL_RCC_WWDG_CLK_ENABLE();
+  watchdog.Instance = IWDG;
+  watchdog.Init.Prescaler = IWDG_PRESCALER_4;
+  watchdog.Init.Reload = 0;
+  watchdog.Init.Window = IWDG_WINDOW_DISABLE;
 
-  hwwdg.Instance = WWDG;
-  hwwdg.Init.Prescaler = WWDG_PRESCALER_8;
-  hwwdg.Init.Window = 127;
-  hwwdg.Init.Counter = 127;
-  hwwdg.Init.EWIMode = WWDG_EWI_DISABLE;
-
-  /* Initialization starts the watchdog counter. */
-  if (HAL_WWDG_Init(&hwwdg) != HAL_OK)
+  /* HAL_IWDG_Init starts the watchdog and automatically enables LSI.
+     Nominal timeout: (0 + 1) * 4 / 32000 = 125 microseconds. */
+  if (HAL_IWDG_Init(&watchdog) != HAL_OK)
   {
     Error_Handler();
   }
