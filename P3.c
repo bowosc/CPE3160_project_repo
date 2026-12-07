@@ -212,18 +212,19 @@ static void hcsr04_init(void)
 {
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
 
-    GPIOC->BRR = (1U << 1);            // Start TRIG low
+    GPIOC->BRR = (1U << 1); // Start TRIG low
     GPIOC->MODER &= ~((3U << 0) | (3U << 2));
-    GPIOC->MODER |= (1U << 2);         // PC0 input, PC1 output
-    GPIOC->OTYPER &= ~(1U << 1);       // PC1 push-pull
+    GPIOC->MODER |= (1U << 2); // PC0 input, PC1 output
+    GPIOC->OTYPER &= ~(1U << 1); // PC1 push-pull
     GPIOC->PUPDR &= ~((3U << 0) | (3U << 2));
 
-    // Enable the Cortex-M4 cycle counter for microsecond timing
+    // enable the Cortex-M4 cycle counter
+    // so we can do microsecond timing
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 
-// Returns distance in cm, or -1.0f if no valid echo arrives.
+// Returns distance in cm, or negative value if no valid echo arrives.
 static float hcsr04_read_cm(void)
 {
     const uint32_t cycles_per_us = SystemCoreClock / 1000000U;
@@ -231,20 +232,20 @@ static float hcsr04_read_cm(void)
     const uint32_t echo = 1U << 0;
     const uint32_t trig = 1U << 1;
 
-    if (GPIOC->IDR & echo) return -1.0f;  // ECHO should start low
+    if (GPIOC->IDR & echo) return -1.0f; // ECHO should start low
 
     GPIOC->BSRR = trig;
     uint32_t start = DWT->CYCCNT;
     while ((DWT->CYCCNT - start) < 10U * cycles_per_us) {}
     GPIOC->BRR = trig;
 
-    // Wait for ECHO to go high
+    // wait for ECHO to go high
     start = DWT->CYCCNT;
     while ((GPIOC->IDR & echo) == 0U) {
         if ((DWT->CYCCNT - start) >= timeout) return -2.0f;
     }
 
-    // Measure how long ECHO stays high
+    // measure how long ECHO stays high
     uint32_t rising_edge = DWT->CYCCNT;
     while (GPIOC->IDR & echo) {
         if ((DWT->CYCCNT - rising_edge) >= timeout) return -3.0f;
