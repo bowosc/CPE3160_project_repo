@@ -212,11 +212,11 @@ static void hcsr04_init(void)
 {
     RCC->AHB2ENR |= RCC_AHB2ENR_GPIOCEN;
 
-    GPIOC->BRR = (1U << 1); // Start TRIG low
-    GPIOC->MODER &= ~((3U << 0) | (3U << 2));
-    GPIOC->MODER |= (1U << 2); // PC0 input, PC1 output
-    GPIOC->OTYPER &= ~(1U << 1); // PC1 push-pull
-    GPIOC->PUPDR &= ~((3U << 0) | (3U << 2));
+    GPIOC->BRR = (1 << 1); // Start TRIG low
+    GPIOC->MODER &= ~((3 << 0) | (3 << 2));
+    GPIOC->MODER |= (1 << 2); // PC0 input, PC1 output
+    GPIOC->OTYPER &= ~(1 << 1); // PC1 push-pull
+    GPIOC->PUPDR &= ~((3 << 0) | (3 << 2));
 
     // enable the Cortex-M4 cycle counter
     // so we can do microsecond timing
@@ -227,21 +227,24 @@ static void hcsr04_init(void)
 // Returns distance in cm, or negative value if no valid echo arrives.
 static float hcsr04_read_cm(void)
 {
-    const uint32_t cycles_per_us = SystemCoreClock / 1000000U;
-    const uint32_t timeout = 30000U * cycles_per_us;
-    const uint32_t echo = 1U << 0;
-    const uint32_t trig = 1U << 1;
+    const uint32_t cycles_per_us = SystemCoreClock / 1000000;
+    const uint32_t timeout = 30000 * cycles_per_us;
+    const uint32_t echo = 1 << 0;
+    const uint32_t trig = 1 << 1;
 
     if (GPIOC->IDR & echo) return -1.0f; // ECHO should start low
 
     GPIOC->BSRR = trig;
     uint32_t start = DWT->CYCCNT;
-    while ((DWT->CYCCNT - start) < 10U * cycles_per_us) {}
+
+    // waiitttt
+    while ((DWT->CYCCNT - start) < 10 * cycles_per_us) {}
+
     GPIOC->BRR = trig;
 
     // wait for ECHO to go high
     start = DWT->CYCCNT;
-    while ((GPIOC->IDR & echo) == 0U) {
+    while ((GPIOC->IDR & echo) == 0) {
         if ((DWT->CYCCNT - start) >= timeout) return -2.0f;
     }
 
@@ -343,7 +346,7 @@ int main(void) {
 	GPIOC->PUPDR &= ~fields; // No internal pulls
 	//GPIOC->OSPEEDR &= ~fields; // Low speed
 
-	GPIOC->BSRR = (1 << 2);  // put PC2 high
+
 	GPIOC->BSRR = (1 << 1); // put PC1 high
 
 	// to read pc0: uint32_t pc0 = GPIOC->IDR & (1 << 0);
@@ -353,6 +356,7 @@ int main(void) {
 	// ======= Fun stuff =======
 
 	test_motors();
+	GPIOC->BSRR = (1 << 2);  // put PC2 high
 //
 //	set_motor(1, -75);     // Left backward (PA7)
 //	set_motor(2, 75);
@@ -369,34 +373,107 @@ int main(void) {
 	int forward_speed = 50;
 
 
+	// === default algorithm ===
+	// 0) check distance
+	// 1) if distance < 20cm, turn left
+	// 2) else (if distance > 20cm), go forward
+	// 3) repeat from 0
 
-	//	while(1){};
+//	while (1) {
+//		// read
+//		distance_cm = hcsr04_read_cm();
+//
+//
+//		if (distance_cm < 20) {
+//
+//			set_motor(1, turn_speed);
+//			set_motor(2, -turn_speed);
+//
+//			HAL_Delay(turn_time_ms);
+//
+//			set_motor(1, 0);
+//			set_motor(2, 0);
+//
+//		} else {
+//
+//			set_motor(1, forward_speed);
+//			set_motor(2, forward_speed);
+//
+//		}
+//
+//		HAL_Delay(250); // should be more than 65 ms, bc of the echo response window from the sensor
+//	}
 
-	while (1) {
-		// read
-		distance_cm = hcsr04_read_cm();
+
+	// === advanced algorithm ===
+	// 0) check distance
+	// 1) if distance < 20 cm,
+
+	int time_for_one_full_rotation = 0;
+	int clock_angles = 36; // also used as len(surroundings)
+	uint32_t *surroundings[clock_angles];
 
 
-		if (distance_cm < 20) {
+	void update_surroundings(uint32_t *surroundings) {
 
-			set_motor(1, turn_speed);
-			set_motor(2, -turn_speed);
-
-			HAL_Delay(turn_time_ms);
-
-			set_motor(1, 0);
-			set_motor(2, 0);
-
-		} else {
-
-			set_motor(1, forward_speed);
-			set_motor(2, forward_speed);
-
+		for (int i = 0; i < clock_angles; i++) {
+			surroundings[i] = hcsr04_read_cm();
 		}
 
-
-		HAL_Delay(250); // should be more than 65 ms
 	}
+
+
+	void find_direction(uint32_t *surroundings) {
+
+		// 1: get avg
+		uint32_t sum = 0;
+		for (int i = 0; i < clock_angles; i++) {
+			sum += surroundings[i];
+		}
+		uint32_t avg = sum / clock_angles;
+
+		// 2: find widest stretches of distance that are above the avg
+		// e.g. 000111155511224222933333000 would find the 555 group
+		int widest_stretch_width = 0;
+		int widest_stretch_start = 0;
+		int current_stretch_width = 0;
+		int current_stretch_start = 0;
+
+		for (int i = 0; i < clock_angles; i++) {
+			if (surroundings[i] > avg) {
+				current_stretch_width += 1;
+
+				if (current_stretch_width > widest_stretch_width) {
+					widest_stretch_width = current_stretch_width;
+					widest_stretch_start = current_stretch_start;
+				}
+
+			} else {
+				current_stretch_width = 0;
+				current_stretch_start = i + 1;
+			}
+		};
+
+		int middle_of_target_pos = widest_stretch_start + (int)(widest_stretch_width / 2);
+
+		int time_to_turn_for_target = (time_for_one_full_rotation / clock_angles) * middle_of_target_pos;
+		HAL_Delay(time_to_turn_for_target);
+
+
+	}
+
+	set_motor(1, turn_speed);
+	set_motor(2, -turn_speed);
+
+	while (1) {
+
+
+
+		}
+	// HAL_Delay(70); // should be more than 65 ms, bc of the echo response window from the sensor
+
+
+
 }
 
 
